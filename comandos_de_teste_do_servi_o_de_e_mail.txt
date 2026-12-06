@@ -1,0 +1,122 @@
+================================================================================
+COMANDOS DE TESTE E VERIFICAÇÃO - SERVIÇO DE E-MAIL (POSTFIX + DOVECOT)
+Trabalho Final de Redes de Computadores 2 — Grupo 07 (g07rc2.com.br)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. PRÉ-REQUISITOS NA INFRA (DNS E CERTIFICADO) [INFRA]
+--------------------------------------------------------------------------------
+# Conferir registros A, MX e reverso (PTR) no DNS
+dig @172.16.0.1 mail.g07rc2.com.br
+dig @172.16.0.1 g07rc2.com.br MX
+dig @172.16.0.1 -x 172.16.0.2
+
+# Conferir existência e SAN do certificado gerado na CA
+ls -l /root/ca/
+openssl x509 -in /root/ca/mail.crt -noout -subject -issuer -ext subjectAltName
+
+
+--------------------------------------------------------------------------------
+2. REDE E PREPARAÇÃO DO SERVIDOR DE E-MAIL [E-MAIL]
+--------------------------------------------------------------------------------
+# Conferir se há serviços da infra habilitados por engano (caso disco clonado)
+systemctl list-unit-files --state=enabled | grep -E "dhcp|bind|apache"
+
+# Conferir hostname, IP e conectividade (gateway e internet via NAT)
+hostname
+hostname -f
+ip a
+ping -c 2 172.16.0.1
+ping -c 2 8.8.8.8
+
+
+--------------------------------------------------------------------------------
+3. CERTIFICADO INSTALADO NO SERVIDOR DE E-MAIL [E-MAIL]
+--------------------------------------------------------------------------------
+# Conferir validade, SAN e correspondência entre certificado e chave privada
+openssl x509 -in /etc/ssl/certs/mail.crt -noout -subject -issuer -dates -ext subjectAltName
+openssl x509 -noout -modulus -in /etc/ssl/certs/mail.crt | md5sum
+openssl rsa  -noout -modulus -in /etc/ssl/private/mail.key | md5sum
+
+
+--------------------------------------------------------------------------------
+4. SINTAXE E STATUS DOS SERVIÇOS (POSTFIX E DOVECOT) [E-MAIL]
+--------------------------------------------------------------------------------
+# Conferir sintaxe e configuração ativa do Postfix
+postfix check
+postconf -n
+grep -A3 "^submission" /etc/postfix/master.cf
+
+# Conferir configuração ativa do Dovecot
+doveconf -n
+
+# Conferir status dos serviços, portas em escuta, contas e socket SASL
+systemctl status postfix dovecot | grep Active
+ss -tlnp | grep -E ':25|:587|:993'
+getent passwd ana bia
+ls -l /var/spool/postfix/private/auth
+
+
+--------------------------------------------------------------------------------
+5. TESTE 1 - IMAP COM TLS (PORTA 993) [CLIENTE]
+--------------------------------------------------------------------------------
+openssl s_client -connect mail.g07rc2.com.br:993 -CAfile /usr/local/share/ca-certificates/ca-g07rc2.crt
+# Dentro da sessão, digitar para encerrar:
+# a1 LOGOUT
+
+
+--------------------------------------------------------------------------------
+6. TESTE 2 - SMTP AUTENTICADO (PORTA 587) E BLOQUEIO DE RELAY (PORTA 25) [CLIENTE]
+--------------------------------------------------------------------------------
+# Testar STARTTLS e métodos AUTH na porta 587
+openssl s_client -starttls smtp -connect mail.g07rc2.com.br:587 -CAfile /usr/local/share/ca-certificates/ca-g07rc2.crt -crlf
+# Dentro da sessão, digitar:
+# EHLO cliente
+# QUIT
+
+# Provar que não é relay aberto na porta 25 (sem autenticação)
+openssl s_client -starttls smtp -connect mail.g07rc2.com.br:25 -CAfile /usr/local/share/ca-certificates/ca-g07rc2.crt -crlf
+# Dentro da sessão, digitar uma linha por vez:
+# EHLO cliente
+# MAIL FROM:<teste@g07rc2.com.br>
+# RCPT TO:<alguem@exemplo.com>
+# QUIT
+
+
+--------------------------------------------------------------------------------
+7. TESTE 3 E 5 - CONTAS E PERSISTÊNCIA APÓS REBOOT [E-MAIL]
+--------------------------------------------------------------------------------
+# Conferir contas criadas
+getent passwd ana bia
+
+# Após reiniciar o servidor (reboot), conferir persistência dos serviços e portas
+who -b
+systemctl is-enabled postfix dovecot ssh
+ss -tlnp | grep -E ':25|:587|:993'
+
+
+--------------------------------------------------------------------------------
+8. LOGS DA TRANSAÇÃO E RELAÇÃO COM O REGISTRO MX [E-MAIL / CLIENTE]
+--------------------------------------------------------------------------------
+# No [E-MAIL]: acompanhar o log em tempo real durante o envio
+tail -f /var/log/mail.log
+
+# No [E-MAIL]: filtrar a entrega e conferir a chegada no Maildir
+grep "bia@g07rc2.com.br" /var/log/mail.log | tail -n 10
+ls -l /home/bia/Maildir/new/
+
+# No [CLIENTE]: consultar o registro MX do domínio
+dig g07rc2.com.br MX
+
+
+--------------------------------------------------------------------------------
+9. SSH POR CHAVE NO SERVIDOR DE E-MAIL [CLIENTE] (como usuário aluno)
+--------------------------------------------------------------------------------
+# Testar login sem senha via chave pública
+ssh aluno@172.16.0.2
+
+# Verificar autenticação via publickey no log detalhado
+ssh -v aluno@172.16.0.2 2>&1 | grep -E "Offering public key|Authenticated"
+
+# Confirmar bloqueio de login por senha (deve retornar Permission denied)
+ssh -o PubkeyAuthentication=no aluno@172.16.0.2

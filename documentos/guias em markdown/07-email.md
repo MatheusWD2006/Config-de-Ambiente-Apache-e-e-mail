@@ -16,7 +16,6 @@ Este guia cobre **só o e-mail**: o servidor de e-mail (`mail`), o que ele preci
 | **COMANDO** | Algo que você **digita no terminal** e confirma com `Enter` | Está sempre em um bloco `bash`. Linhas que começam com `#` são comentários: não digite |
 | **ARQUIVO** | O **conteúdo que deve ficar dentro de um arquivo** | O caminho vem em destaque. Abra o arquivo com `vi`, ajuste, salve. **Não digite o conteúdo no terminal**. Está sempre em um bloco `text` |
 | **CONFERIR** | Um comando **só para ver o resultado**, sem alterar nada | Compare com o que está em **Esperado** |
-| **PRINT** | Evidência para o documento com os prints | Tire o print da tela indicada |
 
 Regra rápida: bloco `bash` = **digitar no terminal**; bloco `text` = **conteúdo de um arquivo**.
 
@@ -197,8 +196,6 @@ ping -c 2 8.8.8.8
 
 **Esperado:** `mail`, `mail.g07rc2.com.br`, o IP `172.16.0.2/16` na interface, e os dois `ping` respondendo (o segundo prova que o NAT da infra funciona).
 
-**PRINT:** `/etc/hosts`, `/etc/network/interfaces`, `/etc/resolv.conf` e a saída dos comandos de conferência.
-
 ### 5.3 Repositório do `apt` (Debian 11)
 
 Se o `apt-get update` mostrar `404 Not Found`, o Debian 11 saiu do suporte. A correção está no documento de UUID, **Passo 4** (abordagem pelo VI ou por terminal). No final, o **ARQUIVO** `/etc/apt/sources.list` deve ter **uma linha ativa**:
@@ -297,8 +294,6 @@ exit
 
 > Se aparecer `Connection refused`: o serviço `ssh` está parado ou não instalado no e-mail. Se aparecer `Connection timed out`: confira o IP, a rede interna das VMs e o `ping 172.16.0.2`. Se aparecer `Permission denied`: usuário ou senha errados.
 
-**PRINT:** o `ssh aluno@172.16.0.2` com `hostname` mostrando `mail`.
-
 ---
 
 ## 7. Certificado do e-mail
@@ -309,7 +304,7 @@ Os certificados são gerados na CA que fica na **[INFRA]** (`/root/ca`). Quem re
 |---|---|---|
 | E-mail | `mail.crt` e `mail.key` | A chave é **privada**: fica só na infra e no e-mail |
 | Cliente | `ca.crt` (público) | Para confiar nos certificados (seção 11) |
-## 78. **até aqui**
+
 ### 7.1 Enviar da infra para o e-mail
 
 **COMANDO** na **[INFRA]**, como root:
@@ -342,8 +337,6 @@ openssl rsa  -noout -modulus -in /etc/ssl/private/mail.key | md5sum
 ```
 
 **Esperado:** o `subjectAltName` tem `DNS:mail.g07rc2.com.br`, e os **dois `md5sum` são iguais** (a chave pertence ao certificado).
-
-> A chave `mail.key` **não** vai para a entrega nem para o repositório. Não faça `cat` dela e não tire print dela.
 
 ---
 
@@ -439,8 +432,6 @@ postconf -n
 
 **Esperado:** o `postfix check` **não imprime nada** (sem erro). O `postconf -n` mostra a configuração efetiva.
 
-**PRINT:** `postconf -n` e o bloco `submission` (`grep -A3 "^submission" /etc/postfix/master.cf`).
-
 ---
 
 ## 9. Dovecot **[E-MAIL]**
@@ -496,8 +487,6 @@ O que cada ajuste faz: `maildir:~/Maildir` (mesmo formato do Postfix), `ssl = re
 doveconf -n
 ```
 
-**PRINT:** `doveconf -n` (ou um print de cada arquivo alterado).
-
 ---
 
 ## 10. Contas e serviços **[E-MAIL]**
@@ -524,8 +513,6 @@ ls -l /var/spool/postfix/private/auth
 **Esperado:** os dois serviços `active`; portas **25**, **587** e **993** em escuta; as duas contas listadas; e o socket `auth` existindo.
 
 > A pasta `Maildir` de cada conta é criada sozinha na primeira entrega (ou no primeiro login IMAP).
-
-**PRINT:** `ss -tlnp`, `getent passwd ana bia` e `systemctl status`.
 
 ---
 
@@ -558,8 +545,6 @@ Na **interface** do Thunderbird, use **Configuração manual** (a detecção aut
 | Nome de usuário | `ana` (sem `@domínio`) | `ana` |
 
 > O usuário é o nome do Linux (`ana`), e **não** o e-mail completo.
-
-**PRINT:** as telas de configuração do servidor de entrada e de saída das duas contas.
 
 ---
 
@@ -614,8 +599,6 @@ getent passwd ana bia
 
 1. Na conta `ana`, escreva para `bia@g07rc2.com.br` com assunto `Teste professor` e envie.
 2. Abra a conta `bia` e mostre a mensagem na caixa de entrada.
-
-**PRINT:** a mensagem sendo enviada (com `ana` como remetente) e a mensagem recebida na conta `bia`.
 
 **Se o professor pedir uma conta nova na hora**, **COMANDO** na **[E-MAIL]**:
 
@@ -677,8 +660,6 @@ dig g07rc2.com.br MX
 
 Explique: o registro MX diz qual servidor recebe os e-mails do domínio `g07rc2.com.br` (`mail.g07rc2.com.br`, que o DNS resolve para `172.16.0.2`). Quem envia para `alguém@g07rc2.com.br` consulta o MX para saber **para onde entregar**. No laboratório o MX aponta para o próprio servidor e, como o domínio está em `mydestination`, o Postfix faz a **entrega local** na `Maildir` (`status=sent (delivered to maildir)`).
 
-**PRINT:** o `dig` do MX, o trecho do `mail.log` da transação e o `ls -l /home/bia/Maildir/new/`.
-
 ---
 
 ## 14. SSH no servidor de e-mail, parte 2: chave **[CLIENTE] e [E-MAIL]**
@@ -736,8 +717,6 @@ ssh -o PubkeyAuthentication=no aluno@172.16.0.2
 
 **Esperado:** o primeiro entra **sem senha**; o segundo mostra `Authenticated ... using "publickey"`; o terceiro **falha** com `Permission denied (publickey)`. Isso prova que o acesso é só por chave.
 
-**PRINT:** o `ssh` entrando sem senha (com `hostname` mostrando `mail`) e o `Permission denied (publickey)`.
-
 > Se precisar enviar outro arquivo da infra para o e-mail depois disso, ligue a senha de novo (`PasswordAuthentication yes` + `service ssh restart`) ou copie a chave da infra com `ssh-copy-id`.
 
 ---
@@ -778,22 +757,6 @@ ssh -o PubkeyAuthentication=no aluno@172.16.0.2
 - [ ] Portas 25, 587 e 993 em escuta
 - [ ] CA importada no cliente e no Thunderbird
 - [ ] Contas configuradas no Thunderbird
-- [ ] Testes 1 a 5 feitos, com PRINT
-- [ ] Log da transação e `dig` do MX com PRINT
-- [ ] SSH por chave (parte 2) feito por último, com PRINT
-
-### Prints para o documento
-
-1. `/etc/hosts`, `/etc/network/interfaces`, `/etc/resolv.conf`, `hostname -f`
-2. `/etc/apt/sources.list` (se precisou corrigir)
-3. SSH com senha para o e-mail (`hostname` mostrando `mail`)
-4. `postconf -n` e o bloco `submission` do `master.cf`
-5. `doveconf -n`
-6. `ss -tlnp`, `getent passwd ana bia`, `systemctl status postfix dovecot`
-7. Telas do Thunderbird (servidores de entrada e de saída)
-8. Mensagem enviada por `ana` e recebida por `bia`
-9. `tail`/`grep` do `/var/log/mail.log` e `ls -l /home/bia/Maildir/new/`
-10. `dig g07rc2.com.br MX`
-11. `openssl s_client` (993 e 587) e o `Relay access denied`
-12. Persistência: `who -b`, `systemctl is-enabled`, `ss -tlnp`
-13. SSH por chave: entrada sem senha e `Permission denied (publickey)`
+- [ ] Testes 1 a 5 feitos
+- [ ] Log da transação e `dig` do MX conferidos
+- [ ] SSH por chave (parte 2) feito por último
