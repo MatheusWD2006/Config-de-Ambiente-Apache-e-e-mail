@@ -6,40 +6,6 @@ Este guia cobre **só o e-mail**: o servidor de e-mail (`mail`), o que ele preci
 
 ---
 
-## 0. Como ler este guia
-
-### 0.1 Legenda
-
-| Marcação | Significa | Como fazer |
-|---|---|---|
-| **[INFRA]**, **[E-MAIL]**, **[CLIENTE]** | Em qual máquina o passo é feito | Abra o terminal daquela máquina e **confira o nome no prompt** antes de digitar (tabela 0.2) |
-| **COMANDO** | Algo que você **digita no terminal** e confirma com `Enter` | Está sempre em um bloco `bash`. Linhas que começam com `#` são comentários: não digite |
-| **ARQUIVO** | O **conteúdo que deve ficar dentro de um arquivo** | O caminho vem em destaque. Abra o arquivo com `vi`, ajuste, salve. **Não digite o conteúdo no terminal**. Está sempre em um bloco `text` |
-| **CONFERIR** | Um comando **só para ver o resultado**, sem alterar nada | Compare com o que está em **Esperado** |
-
-Regra rápida: bloco `bash` = **digitar no terminal**; bloco `text` = **conteúdo de um arquivo**.
-
-### 0.2 Em qual máquina estou?
-
-| Máquina | Prompt no terminal | Como virar root |
-|---|---|---|
-| Infra | `root@infra:~#` | Se aparecer `aluno@infra:~$`, digite `su -` e a senha do root |
-| E-mail | `root@mail:~#` | Se aparecer `aluno@mail:~$`, digite `su -` e a senha do root |
-| Cliente | `root@cliente:~#` ou `aluno@cliente:~$` | Cada passo diz se é como root (`#`) ou como `aluno` (`$`) |
-
-O prompt termina em `#` quando é **root** e em `$` quando é **usuário comum**.
-
-### 0.3 Mini-guia do VI (para os passos de ARQUIVO)
-
-1. Abra o arquivo: `vi /caminho/do/arquivo` (é um COMANDO).
-2. O VI abre em **modo normal** (as teclas são comandos, não digitam). Aperte **`i`** para escrever: aparece `-- INSERÇÃO --` embaixo.
-3. Edite o texto. Para sair do modo de inserção, aperte **`Esc`**.
-4. Para **salvar e sair**: `Esc`, digite **`:wq`** e `Enter`. Para sair **sem salvar**: `Esc`, `:q!` e `Enter`.
-5. Para **procurar** uma palavra: no modo normal, digite `/palavra` e `Enter`. Para **desfazer**: `Esc` e `u`.
-6. Para apagar o `#` do começo de uma linha: no modo normal, `Home` e depois `x`.
-
----
-
 ## 1. O que o trabalho pede
 
 - Envio por **SMTP autenticado** e leitura por **IMAP com TLS** (Postfix e Dovecot).
@@ -79,16 +45,13 @@ Thunderbird (ana)                                          Thunderbird (bia)
 |---|---|---|---|
 | 1 | INFRA | Conferir DNS e certificado | 4 |
 | 2 | E-MAIL | Nome, rede, `apt-get`, pacotes, usuário `aluno` | 5 |
-| 3 | E-MAIL | SSH com senha (necessário para receber o certificado) | 6 |
+| 3 | E-MAIL e CLIENTE | SSH com senha e cópia da chave do cliente | 6 |
 | 4 | INFRA e E-MAIL | Enviar e instalar o certificado | 7 |
 | 5 | E-MAIL | Postfix | 8 |
 | 6 | E-MAIL | Dovecot | 9 |
 | 7 | E-MAIL | Contas e serviços | 10 |
 | 8 | CLIENTE | CA e Thunderbird | 11 |
 | 9 | Todas | Testes | 12 e 13 |
-| 10 | CLIENTE e E-MAIL | SSH por chave (**por último**) | 14 |
-
-> O SSH por chave fica por último de propósito: ao desligar a senha, o `scp` do certificado (seção 7) deixa de funcionar.
 
 ---
 
@@ -123,14 +86,6 @@ openssl x509 -in /root/ca/mail.crt -noout -subject -issuer -ext subjectAltName
 
 ## 5. Preparação do servidor de e-mail **[E-MAIL]**
 
-> **Se o disco do e-mail veio de uma cópia da infra:** o sistema pode ter serviços da infra ligados (DHCP, DNS, Apache). O **DHCP** deles na mesma rede brigaria com o da infra. **CONFERIR:**
->
-> ```bash
-> systemctl list-unit-files --state=enabled | grep -E "dhcp|bind|apache"
-> ```
->
-> Se aparecer algum, **COMANDO** para desligar: `systemctl disable --now isc-dhcp-server bind9 apache2` (use só os nomes que apareceram).
-
 ### 5.1 Nome da máquina
 
 **COMANDO** (como root):
@@ -145,8 +100,6 @@ hostnamectl set-hostname mail
 127.0.0.1       localhost
 127.0.1.1       mail.g07rc2.com.br mail
 ```
-
-> O `127.0.1.1` é um endereço local (só vale dentro da própria máquina). **Não** é o IP de rede do e-mail.
 
 ### 5.2 Rede (IP fixo)
 
@@ -212,8 +165,6 @@ apt-get update
 
 **Esperado:** termina sem erros `404`.
 
-> Se a infra ainda não existir, use a placa do e-mail em **NAT temporariamente** só para instalar os pacotes, e depois volte para **Rede interna**.
-
 ### 5.4 Pacotes e usuário `aluno`
 
 **COMANDO** (como root):
@@ -230,13 +181,11 @@ Durante a instalação do Postfix aparecem duas telas azuis:
 1. **Tipo de configuração:** deixe marcado **Site da Internet** e confirme em `<Ok>` (use `Tab` para chegar ao botão).
 2. **Nome do sistema de e-mail:** digite `g07rc2.com.br` (o domínio do e-mail, o que vem depois do `@`; não é o nome da máquina).
 
-> Se o `adduser aluno` disser que o usuário **já existe**, está tudo bem: só confirme que você sabe a senha dele. Se não souber, defina outra com `passwd aluno`.
-
 ---
 
-## 6. SSH no servidor de e-mail, parte 1: acesso por senha **[E-MAIL]**
+## 6. SSH no servidor de e-mail **[E-MAIL] e [CLIENTE]**
 
-Nesta etapa o objetivo é só **permitir a conexão por senha**, porque a infra precisa dela para enviar o certificado com `scp` (seção 7). O SSH por chave é a parte 2 (seção 14).
+Nesta etapa o objetivo é permitir a conexão por senha (para a infra enviar o certificado com `scp` na seção 7) e copiar a chave SSH do cliente para o servidor de e-mail.
 
 ### 6.1 Conferir se o SSH está rodando
 
@@ -258,7 +207,7 @@ systemctl enable ssh
 
 ### 6.2 Política de acesso
 
-**ARQUIVO** `/etc/ssh/sshd_config` (abrir com `vi /etc/ssh/sshd_config`). Procure estas linhas (no VI: `/PermitRootLogin` e `Enter`) e deixe assim. **Não mexa em `PasswordAuthentication` agora**:
+**ARQUIVO** `/etc/ssh/sshd_config` (abrir com `vi /etc/ssh/sshd_config`). Procure estas linhas (no VI: `/PermitRootLogin` e `Enter`) e deixe assim (mantenha `PasswordAuthentication` habilitado para o `scp` da seção 7):
 
 ```text
 Port 22
@@ -292,7 +241,23 @@ exit
 
 **Esperado:** `mail` e `aluno`. O `exit` volta para a infra.
 
-> Se aparecer `Connection refused`: o serviço `ssh` está parado ou não instalado no e-mail. Se aparecer `Connection timed out`: confira o IP, a rede interna das VMs e o `ping 172.16.0.2`. Se aparecer `Permission denied`: usuário ou senha errados.
+### 6.4 Copiar a chave do cliente para o e-mail **[CLIENTE]**
+
+**COMANDO** na **[CLIENTE]**, **como `aluno`** (prompt `aluno@cliente:~$`, e **não** como root):
+
+```bash
+ssh-copy-id aluno@172.16.0.2
+```
+
+Digite a senha do `aluno` do e-mail. **Esperado:** `Number of key(s) added: 1`.
+
+**CONFERIR** (ainda na **[CLIENTE]**, como `aluno`):
+
+```bash
+ssh aluno@172.16.0.2
+```
+
+**Esperado:** entra **sem pedir senha**. Digite `exit` para voltar.
 
 ---
 
@@ -465,8 +430,6 @@ ssl_cert = </etc/ssl/certs/mail.crt
 ssl_key = </etc/ssl/private/mail.key
 ```
 
-> O `<` antes do caminho é obrigatório: significa "ler o conteúdo do arquivo".
-
 **ARQUIVO** `/etc/dovecot/conf.d/10-master.conf`. Dentro do bloco `service auth { ... }` (no VI: `/service auth` e `Enter`), **acrescente** estas linhas:
 
 ```text
@@ -512,8 +475,6 @@ ls -l /var/spool/postfix/private/auth
 
 **Esperado:** os dois serviços `active`; portas **25**, **587** e **993** em escuta; as duas contas listadas; e o socket `auth` existindo.
 
-> A pasta `Maildir` de cada conta é criada sozinha na primeira entrega (ou no primeiro login IMAP).
-
 ---
 
 ## 11. Configurar o cliente **[CLIENTE]**
@@ -543,8 +504,6 @@ Na **interface** do Thunderbird, use **Configuração manual** (a detecção aut
 | Segurança da conexão | SSL/TLS | STARTTLS |
 | Autenticação | Senha normal | Senha normal |
 | Nome de usuário | `ana` (sem `@domínio`) | `ana` |
-
-> O usuário é o nome do Linux (`ana`), e **não** o e-mail completo.
 
 ---
 
@@ -659,104 +618,3 @@ dig g07rc2.com.br MX
 ```
 
 Explique: o registro MX diz qual servidor recebe os e-mails do domínio `g07rc2.com.br` (`mail.g07rc2.com.br`, que o DNS resolve para `172.16.0.2`). Quem envia para `alguém@g07rc2.com.br` consulta o MX para saber **para onde entregar**. No laboratório o MX aponta para o próprio servidor e, como o domínio está em `mydestination`, o Postfix faz a **entrega local** na `Maildir` (`status=sent (delivered to maildir)`).
-
----
-
-## 14. SSH no servidor de e-mail, parte 2: chave **[CLIENTE] e [E-MAIL]**
-
-> **Faça esta parte por último**, depois que o certificado já foi enviado (seção 7). Ao desligar a senha, a infra não consegue mais enviar arquivos para o e-mail por `scp` com senha.
-
-### 14.1 Copiar a chave do cliente para o e-mail
-
-**COMANDO** na **[CLIENTE]**, **como `aluno`** (prompt `aluno@cliente:~$`, e **não** como root):
-
-```bash
-ssh-copy-id aluno@172.16.0.2
-```
-
-Digite a senha do `aluno` do e-mail. **Esperado:** `Number of key(s) added: 1`.
-
-> Se aparecer `No identities found`, a chave ainda não existe no cliente. **COMANDO** `ssh-keygen -t ed25519` (aceite os padrões com `Enter`) e repita o `ssh-copy-id`.
-
-**CONFERIR** (ainda na **[CLIENTE]**, como `aluno`):
-
-```bash
-ssh aluno@172.16.0.2
-```
-
-**Esperado:** entra **sem pedir senha**. Digite `exit` para voltar.
-
-### 14.2 Desligar a senha no e-mail
-
-**ARQUIVO** `/etc/ssh/sshd_config` na **[E-MAIL]** (abrir como root com `vi /etc/ssh/sshd_config`). Deixe estas linhas assim (se alguma estiver comentada com `#`, tire o `#`):
-
-```text
-PermitRootLogin no
-PermitEmptyPasswords no
-PubkeyAuthentication yes
-PasswordAuthentication no
-```
-
-**COMANDO** na **[E-MAIL]**, como root:
-
-```bash
-sshd -t && service ssh restart
-```
-
-> **Mantenha uma sessão SSH já aberta** (ou o console da VM) enquanto reinicia. Se algo estiver errado, ainda dá para corrigir. Sem isso você pode ficar sem acesso.
-
-### 14.3 Testar
-
-**CONFERIR** na **[CLIENTE]**, como `aluno`:
-
-```bash
-ssh aluno@172.16.0.2
-ssh -v aluno@172.16.0.2 2>&1 | grep -E "Offering public key|Authenticated"
-ssh -o PubkeyAuthentication=no aluno@172.16.0.2
-```
-
-**Esperado:** o primeiro entra **sem senha**; o segundo mostra `Authenticated ... using "publickey"`; o terceiro **falha** com `Permission denied (publickey)`. Isso prova que o acesso é só por chave.
-
-> Se precisar enviar outro arquivo da infra para o e-mail depois disso, ligue a senha de novo (`PasswordAuthentication yes` + `service ssh restart`) ou copie a chave da infra com `ssh-copy-id`.
-
----
-
-## 15. Problemas comuns
-
-| Sintoma | Causa provável | O que fazer |
-|---|---|---|
-| `apt-get` com `404 Not Found` | Debian 11 sem suporte | `sources.list` apontando para o `archive.debian.org` (seção 5.3) |
-| `ssh`: `Connection refused` | Serviço SSH parado ou não instalado no e-mail | `systemctl status ssh` e `service ssh restart` (seção 6.1) |
-| `ssh`: `Connection timed out` | IP ou rede interna errados | `ping 172.16.0.2`; confira a Rede interna das VMs |
-| `ssh`: `Permission denied` | Usuário/senha errados, ou senha desligada sem a chave copiada | Usar `aluno`; conferir a seção 14 |
-| `scp` falha depois de desligar a senha | `PasswordAuthentication no` | Ver a nota no fim da seção 14 |
-| Thunderbird reclama do certificado | CA não importada no Thunderbird | Importar o `ca.crt` (seção 11.2) |
-| `Relay access denied` ao enviar | Envio sem login ou na porta errada | Usar porta `587`, STARTTLS e `Senha normal` |
-| Falha de autenticação | Usuário digitado como e-mail completo, ou senha errada | Usar `ana` (sem `@domínio`); testar com `doveadm auth test ana` |
-| `warning: SASL: Connect to private/auth failed` no log | Socket do Dovecot ausente | Conferir o `unix_listener` em `10-master.conf`, reiniciar o Dovecot e ver `ls -l /var/spool/postfix/private/auth` |
-| Chave ou certificado não lidos | Permissão ou caminho errado | `chmod 640` e `chgrp ssl-cert` na chave; conferir os caminhos em `main.cf` e `10-ssl.conf` |
-| IMAP/SMTP não conectam | Serviço parado ou porta fechada | `systemctl status postfix dovecot` e `ss -tlnp` |
-| Mensagem não chega | Erro na entrega local | `tail -n 30 /var/log/mail.log` e `postqueue -p` (fila) |
-| `mail` resolve para o IP errado | Registro A incorreto na zona | Corrigir na infra (`mail IN A 172.16.0.2`), aumentar o serial e reiniciar o `bind9` |
-| Erro de sintaxe ao reiniciar | Erro de digitação nos arquivos | `postfix check`, `doveconf -n` e `journalctl -u dovecot -n 30` |
-
-> Cada problema que vocês de fato tiverem vale um item no relatório técnico: **problema**, **causa** e **correção**.
-
----
-
-## 16. Checklist
-
-- [ ] Hostname `mail`, `hostname -f` = `mail.g07rc2.com.br`
-- [ ] IP `172.16.0.2/16`, gateway e DNS `172.16.0.1`
-- [ ] `apt-get` funcionando e pacotes instalados
-- [ ] SSH com senha funcionando (parte 1)
-- [ ] `mail.crt` e `mail.key` instalados, `openssl` conferido
-- [ ] `main.cf` e `master.cf` (porta 587) configurados, `postfix check` sem erros
-- [ ] Dovecot configurado (`doveconf -n`)
-- [ ] Contas `ana` e `bia` criadas
-- [ ] Portas 25, 587 e 993 em escuta
-- [ ] CA importada no cliente e no Thunderbird
-- [ ] Contas configuradas no Thunderbird
-- [ ] Testes 1 a 5 feitos
-- [ ] Log da transação e `dig` do MX conferidos
-- [ ] SSH por chave (parte 2) feito por último
