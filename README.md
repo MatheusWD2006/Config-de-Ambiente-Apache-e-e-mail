@@ -100,9 +100,6 @@ Deve possuir:
 | [README.md](README.md) | `README.md` | Visão geral, plano de endereçamento e índice de arquivos |
 | [trabalho 2 redes 2.pdf](trabalho%202%20redes%202.pdf) | `trabalho 2 redes 2.pdf` | Especificação do Trabalho Final de Redes II |
 | [Prints Trabalho II - RCII .pdf](Prints%20Trabalho%20II%20-%20RCII%20.pdf) | `Prints Trabalho II - RCII .pdf` | Capturas de tela (prints) do trabalho |
-| [topologia.jpg](topologia.jpg) | `topologia.jpg` | Diagrama da topologia da rede |
-| [comandos_de_teste_do_servi_o_de_e_mail.txt](comandos_de_teste_do_servi_o_de_e_mail.txt) | `comandos_de_teste_do_servi_o_de_e_mail.txt` | Comandos de teste e verificação do serviço de e-mail |
-| [Plano.md](documentos/Plano.md) | `documentos/Plano.md` | Plano inicial de estrutura e configuração |
 | [Problemas encontrados.md](documentos/Problemas%20encontrados.md) | `documentos/Problemas encontrados.md` | Resolução de conflito de UUID no VirtualBox e correção do `apt-get` |
 | [Link Prints Trabalho II - RCII](documentos/Link%20Prints%20Trabalho%20II%20-%20RCII) | `documentos/Link Prints Trabalho II - RCII` | Link para o documento online com os prints do trabalho |
 | [Capturas de Pacotes.pdf](documentos/Capturas%20de%20pacotes/Capturas%20de%20Pacotes.pdf) | `documentos/Capturas de pacotes/Capturas de Pacotes.pdf` | Análise das capturas de pacotes |
@@ -125,4 +122,3 @@ Deve possuir:
 | [05-apache2.md](documentos/guias%20em%20markdown/05-apache2.md) | `documentos/guias em markdown/05-apache2.md` | Guia 5: Servidor Web Apache2 e HTTPS |
 | [06-cliente-testes-e-reinicio.md](documentos/guias%20em%20markdown/06-cliente-testes-e-reinicio.md) | `documentos/guias em markdown/06-cliente-testes-e-reinicio.md` | Guia 6: Cliente, testes e reinicialização |
 | [07-email.md](documentos/guias%20em%20markdown/07-email.md) | `documentos/guias em markdown/07-email.md` | Guia 7: Serviço de e-mail (Postfix + Dovecot) |
-| [email limpo.md](documentos/guias%20em%20markdown/email%20limpo.md) | `documentos/guias em markdown/email limpo.md` | Guia do serviço de e-mail simplificado (sem notas, checklist e problemas comuns) |
